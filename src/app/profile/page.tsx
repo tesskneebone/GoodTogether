@@ -97,7 +97,7 @@ export default async function ProfilePage() {
           badges={[...milestoneBadges, ...categoryBadges, ...(weeklyBadge ? [weeklyBadge] : [])].filter(
             (b) => b.earned
           )}
-          heightClass="h-28"
+          minHeightClass="min-h-[232px]"
         />
         <div className="-mt-12 px-6 pb-6">
           <ProfileForm profile={profile} />
