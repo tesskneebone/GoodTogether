@@ -2,8 +2,8 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Droplet, ImagePlus, Play, X } from "lucide-react";
-import { logActivity } from "@/lib/actions/activity-log";
+import { Droplet, ImagePlus, Play, Trash2, X } from "lucide-react";
+import { deleteLoggedActivity, logActivity } from "@/lib/actions/activity-log";
 import { CATEGORIES, CATEGORY_LABELS } from "@/lib/constants";
 import { MAX_MEDIA_ITEMS, MEDIA_ACCEPT, type MediaItem } from "@/lib/media";
 import { useMediaUploader } from "@/lib/use-media-uploader";
@@ -43,7 +43,10 @@ export function LogActivityForm({
   const formRef = useRef<HTMLFormElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isPending, startTransition] = useTransition();
+  const [isDeleting, startDeleteTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [category, setCategory] = useState(existingActivity?.category ?? "health");
   const [title, setTitle] = useState(existingActivity?.title ?? "");
   const [hours, setHours] = useState(String(existingActivity?.hours ?? 1));
@@ -57,6 +60,20 @@ export function LogActivityForm({
     setCategory("health");
     setTitle("Blood donation");
     setHours("1");
+  }
+
+  function handleDelete() {
+    if (!existingActivity) return;
+    setDeleteError(null);
+    startDeleteTransition(async () => {
+      const result = await deleteLoggedActivity(existingActivity.id);
+      if (result.error) {
+        setDeleteError(result.error);
+      } else {
+        router.push("/feed");
+        router.refresh();
+      }
+    });
   }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -268,6 +285,44 @@ export function LogActivityForm({
       <button type="submit" disabled={isPending} className="btn-primary w-full">
         {isPending ? "Saving..." : isEditing ? "Save changes" : "Log activity"}
       </button>
+
+      {isEditing && (
+        <div className="border-t border-stone-200 pt-4">
+          {!confirmingDelete ? (
+            <button
+              type="button"
+              onClick={() => setConfirmingDelete(true)}
+              className="flex items-center gap-1.5 text-sm font-medium text-red-600 hover:text-red-700"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              Delete this activity
+            </button>
+          ) : (
+            <div className="rounded-lg border border-red-200 bg-red-50 p-3">
+              <p className="text-sm text-red-700">Delete this activity? This can&apos;t be undone.</p>
+              {deleteError && <p className="mt-1 text-sm text-red-600">{deleteError}</p>}
+              <div className="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmingDelete(false)}
+                  disabled={isDeleting}
+                  className="btn-secondary px-3 py-1.5 text-sm"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  disabled={isDeleting}
+                  className="rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                >
+                  {isDeleting ? "Deleting..." : "Yes, delete"}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </form>
     {media.pendingCrop && (
       <MediaCropModal

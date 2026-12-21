@@ -74,3 +74,28 @@ export async function logActivity(formData: FormData): Promise<{ error: string |
   revalidatePath("/leaderboard");
   return { error: null };
 }
+
+export async function deleteLoggedActivity(activityId: string): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "You must be logged in." };
+
+  const id = activityId.trim();
+  if (!id) return { error: "Missing activity." };
+
+  const { error } = await supabase
+    .from("logged_activities")
+    .delete()
+    .eq("id", id)
+    .eq("volunteer_id", user.id);
+
+  if (error) return { error: error.message };
+
+  revalidatePath("/dashboard");
+  revalidatePath("/feed");
+  revalidatePath("/profile");
+  revalidatePath("/leaderboard");
+  return { error: null };
+}
