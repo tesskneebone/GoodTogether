@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { parseMediaField } from "@/lib/media";
 
 export type ActivityExtrasKind = "signup" | "saved";
 
@@ -15,7 +16,7 @@ export async function updateActivityExtras(formData: FormData): Promise<{ error:
   const kind = String(formData.get("kind") ?? "") as ActivityExtrasKind;
   const id = String(formData.get("id") ?? "").trim();
   const note = String(formData.get("note") ?? "").trim() || null;
-  const photoUrl = String(formData.get("photo_url") ?? "").trim() || null;
+  const media = parseMediaField(formData.get("media"));
   const hoursOverrideRaw = String(formData.get("hours_override") ?? "").trim();
 
   if (!id) return { error: "Missing entry." };
@@ -28,7 +29,7 @@ export async function updateActivityExtras(formData: FormData): Promise<{ error:
     }
   }
 
-  const row = { note, photo_url: photoUrl, hours_override: hoursOverride };
+  const row = { note, media, hours_override: hoursOverride };
 
   const { error } =
     kind === "signup"

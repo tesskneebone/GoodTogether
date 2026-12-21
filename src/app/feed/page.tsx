@@ -5,6 +5,8 @@ import { CATEGORY_SYMBOLS } from "@/lib/category-symbols";
 import { KudosButton } from "@/components/kudos-button";
 import { CommentSection, type CommentItem } from "@/components/comment-section";
 import { EditActivityButton } from "@/components/edit-activity-modal";
+import { ActivityMedia } from "@/components/activity-media";
+import { normalizeMedia, type MediaItem } from "@/lib/media";
 import { FeedSidebarProfile } from "@/components/feed-sidebar-profile";
 import { FeedSidebarDiscover } from "@/components/feed-sidebar-discover";
 import { getVolunteerStats } from "@/lib/volunteer-stats";
@@ -25,7 +27,7 @@ interface FeedItem {
   happenedAt: string;
   feedAt: string;
   note?: string | null;
-  photoUrl?: string | null;
+  media: MediaItem[];
   location?: string | null;
   editHref?: string;
 }
@@ -58,7 +60,7 @@ export default async function FeedPage({
   const [{ data: signupRows }, { data: loggedRows }, { data: savedRows }] = await Promise.all([
     supabase
       .from("signups")
-      .select("id, volunteer_id, note, photo_url, hours_override, opportunities(*)")
+      .select("id, volunteer_id, note, photo_url, media, hours_override, opportunities(*)")
       .eq("status", "confirmed")
       .order("created_at", { ascending: false })
       .limit(100),
@@ -72,7 +74,7 @@ export default async function FeedPage({
     // other completed activity.
     supabase
       .from("saved_opportunities")
-      .select("volunteer_id, created_at, note, photo_url, hours_override, opportunities(*)")
+      .select("volunteer_id, created_at, note, photo_url, media, hours_override, opportunities(*)")
       .order("created_at", { ascending: false })
       .limit(60),
   ]);
@@ -100,7 +102,7 @@ export default async function FeedPage({
         happenedAt: opp.ends_at,
         feedAt: opp.ends_at,
         note: row.note,
-        photoUrl: row.photo_url,
+        media: normalizeMedia(row.media, row.photo_url),
       };
     })
     .filter((x): x is FeedItem => x !== null);
@@ -128,7 +130,7 @@ export default async function FeedPage({
         happenedAt: opp.ends_at,
         feedAt: opp.ends_at,
         note: row.note,
-        photoUrl: row.photo_url,
+        media: normalizeMedia(row.media, row.photo_url),
       };
     })
     .filter((x): x is FeedItem => x !== null);
@@ -148,7 +150,7 @@ export default async function FeedPage({
     happenedAt: row.occurred_at,
     feedAt: row.created_at,
     note: row.note,
-    photoUrl: row.photo_url,
+    media: normalizeMedia(row.media, row.photo_url),
     location: row.location,
     editHref: user && row.volunteer_id === user.id ? `/log/${row.id}` : undefined,
   }));
@@ -468,7 +470,7 @@ export default async function FeedPage({
                       computedHours={item.computedHours}
                       initialHoursOverride={item.hoursOverride}
                       initialNote={item.note ?? null}
-                      initialPhotoUrl={item.photoUrl ?? null}
+                      initialMedia={item.media}
                       variant="icon"
                     />
                   )}
@@ -510,12 +512,7 @@ export default async function FeedPage({
                   </div>
                 </div>
 
-                {item.photoUrl && (
-                  <div className="relative w-full h-56 bg-surface-container overflow-hidden">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={item.photoUrl} alt="" className="w-full h-full object-cover" />
-                  </div>
-                )}
+                <ActivityMedia items={item.media} />
 
                 <div className="px-space-md pt-2.5 flex items-center justify-between border-t border-surface-container-high/40 mt-2">
                   <KudosButton

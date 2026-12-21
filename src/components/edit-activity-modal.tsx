@@ -2,8 +2,9 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import { updateActivityExtras, type ActivityExtrasKind } from "@/lib/actions/activity-extras";
+import { MAX_MEDIA_ITEMS, MEDIA_ACCEPT, type MediaItem } from "@/lib/media";
+import { useMediaUploader } from "@/lib/use-media-uploader";
 
 export function EditActivityButton({
   kind,
@@ -12,7 +13,7 @@ export function EditActivityButton({
   computedHours,
   initialHoursOverride,
   initialNote,
-  initialPhotoUrl,
+  initialMedia,
   variant = "pill",
 }: {
   kind: ActivityExtrasKind;
@@ -21,7 +22,7 @@ export function EditActivityButton({
   computedHours: number;
   initialHoursOverride: number | null;
   initialNote: string | null;
-  initialPhotoUrl: string | null;
+  initialMedia: MediaItem[];
   variant?: "pill" | "icon";
 }) {
   const [open, setOpen] = useState(false);
@@ -55,7 +56,7 @@ export function EditActivityButton({
           computedHours={computedHours}
           initialHoursOverride={initialHoursOverride}
           initialNote={initialNote}
-          initialPhotoUrl={initialPhotoUrl}
+          initialMedia={initialMedia}
           onClose={() => setOpen(false)}
         />
       )}
@@ -70,7 +71,7 @@ function EditActivityModal({
   computedHours,
   initialHoursOverride,
   initialNote,
-  initialPhotoUrl,
+  initialMedia,
   onClose,
 }: {
   kind: ActivityExtrasKind;
@@ -79,51 +80,16 @@ function EditActivityModal({
   computedHours: number;
   initialHoursOverride: number | null;
   initialNote: string | null;
-  initialPhotoUrl: string | null;
+  initialMedia: MediaItem[];
   onClose: () => void;
 }) {
   const router = useRouter();
-  const supabase = createClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isPending, startTransition] = useTransition();
   const [hours, setHours] = useState(String(initialHoursOverride ?? computedHours));
   const [note, setNote] = useState(initialNote ?? "");
-  const [photoUrl, setPhotoUrl] = useState(initialPhotoUrl ?? "");
-  const [uploading, setUploading] = useState(false);
+  const media = useMediaUploader(userId, initialMedia);
   const [error, setError] = useState<string | null>(null);
-
-  async function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setError(null);
-
-    if (!file.type.startsWith("image/")) {
-      setError("Please choose an image file.");
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Image must be under 5MB.");
-      return;
-    }
-
-    setUploading(true);
-    const ext = file.name.split(".").pop() ?? "jpg";
-    const path = `${userId}/${Date.now()}.${ext}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from("activity-photos")
-      .upload(path, file, { cacheControl: "3600" });
-
-    setUploading(false);
-
-    if (uploadError) {
-      setError(uploadError.message);
-      return;
-    }
-
-    const { data } = supabase.storage.from("activity-photos").getPublicUrl(path);
-    setPhotoUrl(data.publicUrl);
-  }
 
   function handleSave() {
     setError(null);
@@ -131,7 +97,7 @@ function EditActivityModal({
     formData.set("kind", kind);
     formData.set("id", id);
     formData.set("note", note);
-    formData.set("photo_url", photoUrl);
+    formData.set("media", JSON.stringify(media.items));
     formData.set("hours_override", hours);
 
     startTransition(async () => {
@@ -193,39 +159,62 @@ function EditActivityModal({
 
           <div>
             <label className="mb-1 block text-xs font-medium text-on-surface-variant">
-              Photo (optional)
+              Photos &amp; videos (optional)
             </label>
-            {photoUrl ? (
-              <div className="relative inline-block">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={photoUrl} alt="" className="h-28 w-28 rounded-lg object-cover" />
+            <div className="flex flex-wrap gap-2">
+              {media.items.map((item, i) => (
+                <div key={item.url} className="relative h-20 w-20 overflow-hidden rounded-lg bg-surface-container">
+                  {item.type === "video" ? (
+                    <>
+                      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+                      <video src={item.url} className="h-full w-full object-cover" muted />
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/15">
+                        <span className="material-symbols-outlined text-[22px] text-white">play_circle</span>
+                      </span>
+                    </>
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={item.url} alt="" className="h-full w-full object-cover" />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => media.removeAt(i)}
+                    className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-inverse-surface text-inverse-on-surface"
+                    aria-label="Remove"
+                  >
+                    <span className="material-symbols-outlined text-[14px]">close</span>
+                  </button>
+                </div>
+              ))}
+              {media.items.length < MAX_MEDIA_ITEMS && (
                 <button
                   type="button"
-                  onClick={() => setPhotoUrl("")}
-                  className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-inverse-surface text-inverse-on-surface"
-                  aria-label="Remove photo"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={media.uploading}
+                  className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-lg border border-outline-variant text-on-surface-variant disabled:opacity-50"
                 >
-                  <span className="material-symbols-outlined text-[14px]">close</span>
+                  <span className="material-symbols-outlined text-[18px]">add_photo_alternate</span>
+                  <span className="text-[11px] font-medium">
+                    {media.uploading ? "..." : "Add"}
+                  </span>
                 </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={uploading}
-                className="flex items-center gap-1.5 rounded-full border border-outline-variant px-3 py-1.5 font-label-md text-label-md text-on-surface-variant disabled:opacity-50"
-              >
-                <span className="material-symbols-outlined text-[16px]">add_photo_alternate</span>
-                {uploading ? "Uploading..." : "Add a photo"}
-              </button>
-            )}
+              )}
+            </div>
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept={MEDIA_ACCEPT}
+              multiple
               className="hidden"
-              onChange={handlePhotoChange}
+              onChange={(e) => {
+                void media.addFiles(e.target.files);
+                e.target.value = "";
+              }}
             />
+            <p className="mt-1.5 text-xs text-outline">
+              {media.items.length}/{MAX_MEDIA_ITEMS} added &middot; photos up to 8MB, videos up to 50MB
+            </p>
+            {media.error && <p className="mt-1 text-sm text-error">{media.error}</p>}
           </div>
         </div>
 
@@ -243,7 +232,7 @@ function EditActivityModal({
           <button
             type="button"
             onClick={handleSave}
-            disabled={isPending || uploading}
+            disabled={isPending || media.uploading}
             className="rounded-full bg-primary-container px-4 py-2 font-label-md text-label-md font-semibold text-on-primary disabled:opacity-50"
           >
             {isPending ? "Saving..." : "Save changes"}

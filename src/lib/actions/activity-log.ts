@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { OpportunityCategory } from "@/types/database";
 import { CATEGORIES } from "@/lib/constants";
+import { parseMediaField } from "@/lib/media";
 
 export async function logActivity(formData: FormData): Promise<{ error: string | null }> {
   const supabase = await createClient();
@@ -28,7 +29,7 @@ export async function logActivity(formData: FormData): Promise<{ error: string |
   const occurredAt = String(formData.get("occurred_at") ?? "");
   const hours = Number(formData.get("hours"));
   const note = String(formData.get("note") ?? "").trim() || null;
-  const photoUrl = String(formData.get("photo_url") ?? "").trim() || null;
+  const media = parseMediaField(formData.get("media"));
   const location = String(formData.get("location") ?? "").trim() || null;
 
   if (!title) return { error: "Add a title for what you did." };
@@ -53,7 +54,7 @@ export async function logActivity(formData: FormData): Promise<{ error: string |
     occurred_at: occurredAt,
     hours,
     note,
-    photo_url: photoUrl,
+    media,
     location,
   };
 

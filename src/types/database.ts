@@ -1,3 +1,5 @@
+import type { MediaItem } from "@/lib/media";
+
 export type UserRole = "volunteer" | "org";
 
 export type OrgStatus = "pending" | "approved" | "rejected";
@@ -64,6 +66,7 @@ export type Signup = {
   status: SignupStatus;
   note: string | null;
   photo_url: string | null;
+  media: MediaItem[];
   hours_override: number | null;
   created_at: string;
 };
@@ -78,6 +81,7 @@ export type LoggedActivity = {
   hours: number;
   note: string | null;
   photo_url: string | null;
+  media: MediaItem[];
   location: string | null;
   created_at: string;
 };
@@ -114,6 +118,7 @@ export type SavedOpportunity = {
   opportunity_id: string;
   note: string | null;
   photo_url: string | null;
+  media: MediaItem[];
   hours_override: number | null;
   created_at: string;
 };

@@ -7,6 +7,7 @@ import { ProfileBanner } from "@/components/profile-banner";
 import { ImpactChart } from "@/components/impact-chart";
 import { ProfileTabs } from "@/components/profile-tabs";
 import { ProfileGallery, type GalleryPhoto } from "@/components/profile-gallery";
+import { normalizeMedia } from "@/lib/media";
 import { OpportunityCardStack } from "@/components/opportunity-card-v2";
 import { ProfileSignedOutPreview } from "@/components/profile-signed-out-preview";
 import { getVolunteerStats } from "@/lib/volunteer-stats";
@@ -44,18 +45,18 @@ export default async function ProfilePage() {
     ? await Promise.all([
         supabase
           .from("signups")
-          .select("id, opportunity_id, photo_url, opportunities(*)")
+          .select("id, opportunity_id, photo_url, media, opportunities(*)")
           .eq("volunteer_id", user.id)
           .eq("status", "confirmed")
           .order("created_at", { ascending: false }),
         supabase
           .from("saved_opportunities")
-          .select("photo_url, opportunities(*)")
+          .select("photo_url, media, opportunities(*)")
           .eq("volunteer_id", user.id)
           .order("created_at", { ascending: false }),
         supabase
           .from("logged_activities")
-          .select("id, title, photo_url")
+          .select("id, title, photo_url, media")
           .eq("volunteer_id", user.id)
           .order("occurred_at", { ascending: false }),
       ])
@@ -66,21 +67,24 @@ export default async function ProfilePage() {
     const opp = (
       Array.isArray(row.opportunities) ? row.opportunities[0] : row.opportunities
     ) as Opportunity | null;
-    if (row.photo_url) {
-      galleryPhotos.push({ id: `signup-${row.id}`, url: row.photo_url, alt: opp?.title ?? "" });
+    const [first] = normalizeMedia(row.media, row.photo_url);
+    if (first) {
+      galleryPhotos.push({ id: `signup-${row.id}`, url: first.url, type: first.type, alt: opp?.title ?? "" });
     }
   }
   for (const row of savedOpps ?? []) {
     const opp = (
       Array.isArray(row.opportunities) ? row.opportunities[0] : row.opportunities
     ) as Opportunity | null;
-    if (row.photo_url && opp) {
-      galleryPhotos.push({ id: `saved-${opp.id}`, url: row.photo_url, alt: opp.title });
+    const [first] = normalizeMedia(row.media, row.photo_url);
+    if (first && opp) {
+      galleryPhotos.push({ id: `saved-${opp.id}`, url: first.url, type: first.type, alt: opp.title });
     }
   }
   for (const row of loggedActivities ?? []) {
-    if (row.photo_url) {
-      galleryPhotos.push({ id: `logged-${row.id}`, url: row.photo_url, alt: row.title });
+    const [first] = normalizeMedia(row.media, row.photo_url);
+    if (first) {
+      galleryPhotos.push({ id: `logged-${row.id}`, url: first.url, type: first.type, alt: row.title });
     }
   }
 

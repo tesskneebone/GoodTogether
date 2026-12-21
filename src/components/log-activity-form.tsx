@@ -2,10 +2,11 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Droplet, ImagePlus, X } from "lucide-react";
+import { Droplet, ImagePlus, Play, X } from "lucide-react";
 import { logActivity } from "@/lib/actions/activity-log";
 import { CATEGORIES, CATEGORY_LABELS } from "@/lib/constants";
-import { createClient } from "@/lib/supabase/client";
+import { MAX_MEDIA_ITEMS, MEDIA_ACCEPT, type MediaItem } from "@/lib/media";
+import { useMediaUploader } from "@/lib/use-media-uploader";
 
 function todayLocal(): string {
   const d = new Date();
@@ -26,7 +27,7 @@ export interface ExistingLoggedActivity {
   occurred_at: string;
   hours: number;
   note: string | null;
-  photo_url: string | null;
+  media: MediaItem[];
   location: string | null;
 }
 
@@ -38,7 +39,6 @@ export function LogActivityForm({
   existingActivity?: ExistingLoggedActivity;
 }) {
   const router = useRouter();
-  const supabase = createClient();
   const formRef = useRef<HTMLFormElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isPending, startTransition] = useTransition();
@@ -46,8 +46,7 @@ export function LogActivityForm({
   const [category, setCategory] = useState(existingActivity?.category ?? "health");
   const [title, setTitle] = useState(existingActivity?.title ?? "");
   const [hours, setHours] = useState(String(existingActivity?.hours ?? 1));
-  const [photoUrl, setPhotoUrl] = useState(existingActivity?.photo_url ?? "");
-  const [uploading, setUploading] = useState(false);
+  const media = useMediaUploader(userId, existingActivity?.media ?? []);
   const isEditing = !!existingActivity;
 
   const today = todayLocal();
@@ -57,39 +56,6 @@ export function LogActivityForm({
     setCategory("health");
     setTitle("Blood donation");
     setHours("1");
-  }
-
-  async function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setError(null);
-
-    if (!file.type.startsWith("image/")) {
-      setError("Please choose an image file.");
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Image must be under 5MB.");
-      return;
-    }
-
-    setUploading(true);
-    const ext = file.name.split(".").pop() ?? "jpg";
-    const path = `${userId}/${Date.now()}.${ext}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from("activity-photos")
-      .upload(path, file, { cacheControl: "3600" });
-
-    setUploading(false);
-
-    if (uploadError) {
-      setError(uploadError.message);
-      return;
-    }
-
-    const { data } = supabase.storage.from("activity-photos").getPublicUrl(path);
-    setPhotoUrl(data.publicUrl);
   }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -102,7 +68,7 @@ export function LogActivityForm({
         setError(result.error);
       } else {
         formRef.current?.reset();
-        setPhotoUrl("");
+        media.reset();
         router.push("/feed");
         router.refresh();
       }
@@ -239,39 +205,60 @@ export function LogActivityForm({
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-stone-700">Photo (optional)</label>
-        <input type="hidden" name="photo_url" value={photoUrl} />
-        {photoUrl ? (
-          <div className="relative mt-1 inline-block">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photoUrl} alt="" className="h-32 w-32 rounded-lg object-cover" />
+        <label className="block text-sm font-medium text-stone-700">Photos &amp; videos (optional)</label>
+        <input type="hidden" name="media" value={JSON.stringify(media.items)} />
+        <div className="mt-1 flex flex-wrap gap-3">
+          {media.items.map((item, i) => (
+            <div key={item.url} className="relative h-24 w-24 overflow-hidden rounded-lg bg-stone-100">
+              {item.type === "video" ? (
+                <>
+                  {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+                  <video src={item.url} className="h-full w-full object-cover" muted />
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/15">
+                    <Play className="h-6 w-6 fill-white text-white" aria-hidden="true" />
+                  </span>
+                </>
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={item.url} alt="" className="h-full w-full object-cover" />
+              )}
+              <button
+                type="button"
+                onClick={() => media.removeAt(i)}
+                className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-stone-800 text-white"
+                aria-label="Remove"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+          {media.items.length < MAX_MEDIA_ITEMS && (
             <button
               type="button"
-              onClick={() => setPhotoUrl("")}
-              className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-stone-800 text-white"
-              aria-label="Remove photo"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={media.uploading}
+              className="btn-secondary flex h-24 w-24 flex-col items-center justify-center gap-1"
             >
-              <X className="h-3.5 w-3.5" />
+              <ImagePlus className="h-5 w-5" aria-hidden="true" />
+              <span className="text-xs">{media.uploading ? "Uploading..." : "Add"}</span>
             </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploading}
-            className="btn-secondary mt-1 inline-flex items-center gap-1.5"
-          >
-            <ImagePlus className="h-4 w-4" aria-hidden="true" />
-            {uploading ? "Uploading..." : "Add a photo"}
-          </button>
-        )}
+          )}
+        </div>
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*"
+          accept={MEDIA_ACCEPT}
+          multiple
           className="hidden"
-          onChange={handlePhotoChange}
+          onChange={(e) => {
+            void media.addFiles(e.target.files);
+            e.target.value = "";
+          }}
         />
+        <p className="mt-1.5 text-xs text-stone-400">
+          {media.items.length}/{MAX_MEDIA_ITEMS} added &middot; photos up to 8MB, videos up to 50MB
+        </p>
+        {media.error && <p className="mt-1 text-sm text-red-600">{media.error}</p>}
       </div>
 
       {error && <p className="text-sm text-red-600">{error}</p>}

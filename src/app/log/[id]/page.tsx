@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { LogActivityForm } from "@/components/log-activity-form";
+import { normalizeMedia } from "@/lib/media";
 
 export default async function EditLoggedActivityPage({
   params,
@@ -28,7 +29,10 @@ export default async function EditLoggedActivityPage({
       <h1 className="text-2xl font-semibold text-stone-900">Edit activity</h1>
       <p className="mt-1 text-xs text-stone-400">Self-reported, not independently verified.</p>
       <div className="card mt-6 p-6">
-        <LogActivityForm userId={user.id} existingActivity={activity} />
+        <LogActivityForm
+          userId={user.id}
+          existingActivity={{ ...activity, media: normalizeMedia(activity.media, activity.photo_url) }}
+        />
       </div>
     </div>
   );
