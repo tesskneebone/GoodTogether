@@ -73,3 +73,44 @@ export async function getCroppedImageBlob(
     );
   });
 }
+
+const MAX_CROPPED_DIMENSION = 1600;
+
+/**
+ * Draws an arbitrary (free-aspect) crop region out of the source image at
+ * its own shape -- unlike getCroppedImageBlob above, this never forces a
+ * square output. Used for the activity photo/video attachments, where
+ * users pick their own crop rectangle instead of a fixed aspect ratio.
+ * The longest edge is capped so a very large source photo doesn't produce
+ * an oversized upload.
+ */
+export async function cropImageToBlob(imageSrc: string, crop: PixelCrop): Promise<Blob> {
+  const image = await loadImage(imageSrc);
+  const scale = Math.min(1, MAX_CROPPED_DIMENSION / Math.max(crop.width, crop.height));
+
+  const outputCanvas = document.createElement("canvas");
+  outputCanvas.width = Math.max(1, Math.round(crop.width * scale));
+  outputCanvas.height = Math.max(1, Math.round(crop.height * scale));
+  const ctx = outputCanvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas not supported");
+
+  ctx.drawImage(
+    image,
+    crop.x,
+    crop.y,
+    crop.width,
+    crop.height,
+    0,
+    0,
+    outputCanvas.width,
+    outputCanvas.height
+  );
+
+  return new Promise((resolve, reject) => {
+    outputCanvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error("Could not export image"))),
+      "image/jpeg",
+      0.92
+    );
+  });
+}

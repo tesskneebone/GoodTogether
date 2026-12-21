@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { updateActivityExtras, type ActivityExtrasKind } from "@/lib/actions/activity-extras";
 import { MAX_MEDIA_ITEMS, MEDIA_ACCEPT, type MediaItem } from "@/lib/media";
 import { useMediaUploader } from "@/lib/use-media-uploader";
+import { MediaCropModal } from "@/components/media-crop-modal";
 
 export function EditActivityButton({
   kind,
@@ -112,6 +113,7 @@ function EditActivityModal({
   }
 
   return (
+    <>
     <div className="fixed inset-0 z-[1200] flex items-center justify-center bg-inverse-surface/60 p-4">
       <div className="w-full max-w-md rounded-xl bg-surface-container-lowest p-5 shadow-xl">
         <div className="flex items-center justify-between">
@@ -240,5 +242,17 @@ function EditActivityModal({
         </div>
       </div>
     </div>
+    {media.pendingCrop && (
+      <MediaCropModal
+        key={media.pendingCrop.previewUrl}
+        imageSrc={media.pendingCrop.previewUrl}
+        index={media.pendingCrop.index}
+        total={media.pendingCrop.total}
+        onCancelAll={media.cancelCrop}
+        onSkip={media.skipCrop}
+        onSave={media.saveCrop}
+      />
+    )}
+    </>
   );
 }

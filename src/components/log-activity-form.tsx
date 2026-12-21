@@ -7,6 +7,7 @@ import { logActivity } from "@/lib/actions/activity-log";
 import { CATEGORIES, CATEGORY_LABELS } from "@/lib/constants";
 import { MAX_MEDIA_ITEMS, MEDIA_ACCEPT, type MediaItem } from "@/lib/media";
 import { useMediaUploader } from "@/lib/use-media-uploader";
+import { MediaCropModal } from "@/components/media-crop-modal";
 
 function todayLocal(): string {
   const d = new Date();
@@ -76,6 +77,7 @@ export function LogActivityForm({
   }
 
   return (
+    <>
     <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
       <input type="hidden" name="activity_id" value={existingActivity?.id ?? ""} />
 
@@ -267,5 +269,17 @@ export function LogActivityForm({
         {isPending ? "Saving..." : isEditing ? "Save changes" : "Log activity"}
       </button>
     </form>
+    {media.pendingCrop && (
+      <MediaCropModal
+        key={media.pendingCrop.previewUrl}
+        imageSrc={media.pendingCrop.previewUrl}
+        index={media.pendingCrop.index}
+        total={media.pendingCrop.total}
+        onCancelAll={media.cancelCrop}
+        onSkip={media.skipCrop}
+        onSave={media.saveCrop}
+      />
+    )}
+    </>
   );
 }
