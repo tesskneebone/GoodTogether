@@ -12,6 +12,7 @@ export interface BackfillSummary {
   filled: number;
   stillMissing: number;
   errors: string[];
+  unsplashKeyConfigured: boolean;
 }
 
 /**
@@ -26,7 +27,13 @@ export interface BackfillSummary {
  */
 export async function backfillOpportunityPhotos(limit = 100): Promise<BackfillSummary> {
   const supabase = createAdminClient();
-  const summary: BackfillSummary = { checked: 0, filled: 0, stillMissing: 0, errors: [] };
+  const summary: BackfillSummary = {
+    checked: 0,
+    filled: 0,
+    stillMissing: 0,
+    errors: [],
+    unsplashKeyConfigured: Boolean(process.env.UNSPLASH_ACCESS_KEY),
+  };
 
   const { data: rows, error } = await supabase
     .from("opportunities")

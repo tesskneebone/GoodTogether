@@ -70,7 +70,14 @@ async function searchUnsplash(
       }
     );
 
-    if (!res.ok) return null;
+    if (!res.ok) {
+      // Logged (not thrown) so a bad/expired key or a rate limit shows up
+      // in Vercel's function logs without breaking the "never throws"
+      // contract callers (opportunity creation, the scrape import) rely on.
+      const body = await res.text().catch(() => "");
+      console.error(`Unsplash search failed: ${res.status} ${res.statusText} -- ${body.slice(0, 300)}`);
+      return null;
+    }
 
     const data: UnsplashSearchResponse = await res.json();
     const photo = data.results[0];
@@ -81,7 +88,8 @@ async function searchUnsplash(
       credit: photo.user.name,
       creditUrl: `${photo.user.links.html}?${UTM}`,
     };
-  } catch {
+  } catch (err) {
+    console.error("Unsplash search threw:", err instanceof Error ? err.message : err);
     return null;
   }
 }
